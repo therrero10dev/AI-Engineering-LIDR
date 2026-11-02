@@ -10,4 +10,3 @@ class EstimationRequest(BaseModel):
 class EstimationResponse(BaseModel):
     estimation: str
     model: str
-    provider: str

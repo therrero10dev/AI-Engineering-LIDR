@@ -4,12 +4,15 @@ from openai import AsyncOpenAI, OpenAI
 
 from app.config import Settings, get_settings
 from app.context.examples import EXAMPLES
+from app.dependencies import get_llm_wrapper
 
 class LLMService:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
+
         self.client = OpenAI(api_key=self.settings.OPENAI_API_KEY)
         self.async_client = AsyncOpenAI(api_key=self.settings.OPENAI_API_KEY)
+        self.llmWrapper = get_llm_wrapper()
 
     def build_prompt(self) -> str:
         examples = "\n\n".join(
@@ -22,18 +25,10 @@ class LLMService:
             Genera una estimación detallada para el proyecto descrito."""
 
     async def estimate(self, description: str) -> dict[str, str]:
-        response = self.client.chat.completions.create(
-            model=self.settings.LLM_MODEL,
-            messages=[
-                {"role": "system", "content": self.build_prompt()},
-                {"role": "user", "content": description},
-            ],
-            temperature=0.5,
-        )
+        response = self.llmWrapper.complete(self.build_prompt(), description, 4000)
         return {
             "estimation": response.choices[0].message.content or "",
-            "model": self.settings.LLM_MODEL,
-            "provider": self.settings.LLM_PROVIDER,
+            "model": response.model or "",
         }
 
 
