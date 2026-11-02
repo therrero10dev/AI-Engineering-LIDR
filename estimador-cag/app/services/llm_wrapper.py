@@ -1,5 +1,7 @@
+from collections.abc import AsyncIterator
 from typing import Any
 
+from litellm.litellm_core_utils.streaming_handler import CustomStreamWrapper
 from litellm.router import Router
 from litellm.types.utils import ModelResponse
 import structlog
@@ -66,3 +68,25 @@ class LLMWrapper:
             raise TypeError(f"Expected ModelResponse, got {type(response).__name__}")
 
         return response
+
+    async def complete_stream(
+        self, system_prompt: str, user_message: str, max_tokens: int
+    ) -> AsyncIterator[str]:
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ]
+
+        kwargs = self._build_call_kwargs(
+            messages=messages,
+            max_tokens=max_tokens,
+            stream=True,
+        )
+
+        stream = await self.router.acompletion(model="estimator", **kwargs)
+        if not isinstance(stream, CustomStreamWrapper):
+            raise TypeError(f"Expected CustomStreamWrapper, got {type(stream).__name__}")
+
+        async for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content

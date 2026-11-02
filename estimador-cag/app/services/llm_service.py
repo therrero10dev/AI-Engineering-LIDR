@@ -6,6 +6,8 @@ from app.config import Settings, get_settings
 from app.context.examples import EXAMPLES
 from app.dependencies import get_llm_wrapper
 
+MAX_TOKENS = 4000
+
 class LLMService:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -25,7 +27,7 @@ class LLMService:
             Genera una estimación detallada para el proyecto descrito."""
 
     async def estimate(self, description: str) -> dict[str, str]:
-        response = self.llmWrapper.complete(self.build_prompt(), description, 4000)
+        response = self.llmWrapper.complete(self.build_prompt(), description, MAX_TOKENS)
         return {
             "estimation": response.choices[0].message.content or "",
             "model": response.model or "",
@@ -33,15 +35,7 @@ class LLMService:
 
 
     async def estimate_stream(self, description: str) -> AsyncIterator[str]:
-        stream = await self.async_client.chat.completions.create(
-            model=self.settings.LLM_MODEL,
-            messages=[
-                {"role": "system", "content": self.build_prompt()},
-                {"role": "user", "content": description},
-            ],
-            temperature=0.5,
-            stream=True,
-        )
-        async for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        async for text in self.llmWrapper.complete_stream(
+            self.build_prompt(), description, MAX_TOKENS
+        ):
+            yield text
