@@ -69,6 +69,16 @@ class LLMWrapper:
 
         return response
 
+    def complete_messages(self, messages: list[dict], max_tokens: int) -> ModelResponse:
+        """Complete from a full message list (system + history + new user message)."""
+        kwargs = self._build_call_kwargs(messages=messages, max_tokens=max_tokens)
+        response = self.router.completion(model="estimator", **kwargs)
+
+        if not isinstance(response, ModelResponse):
+            raise TypeError(f"Expected ModelResponse, got {type(response).__name__}")
+
+        return response
+
     async def complete_stream(
         self, system_prompt: str, user_message: str, max_tokens: int
     ) -> AsyncIterator[str]:

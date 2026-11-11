@@ -1,4 +1,5 @@
 from enum import Enum
+from fastapi import UploadFile
 from pydantic import BaseModel, Field
 
 class ProjectType(str, Enum):
@@ -27,3 +28,7 @@ class EstimationResponse(BaseModel):
     text: str
     model: str
     prompt_version: str
+
+class MultimodalEstimationRequest(EstimationRequest):
+    transcription: str = Field(min_length=20, max_length=2000)
+    attachments: list[UploadFile] = Field(default_factory=list)

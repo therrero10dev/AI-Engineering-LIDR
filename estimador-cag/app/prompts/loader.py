@@ -1,7 +1,8 @@
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from app.schemas.estimations import EstimationRequest
+from app.schemas.estimations import DetailLevel, EstimationRequest, OutputFormat, ProjectType
+from app.sessions.models import ProjectMetadata
 from structlog import get_logger
 
 logger = get_logger()
@@ -14,6 +15,30 @@ _env = Environment(
     keep_trailing_newline=False,
     undefined=StrictUndefined, # hace que cualquier variable que el template referencie y no esté en el contexto rompa con un error claro en tiempo de render
 )
+
+def render_conversational_prompt(
+    description: str,
+    project_type: ProjectType,
+    detail_level: DetailLevel,
+    output_format: OutputFormat,
+    metadata: ProjectMetadata,
+    version: str = "v2",
+) -> tuple[str, str]:
+    """Render the session-aware prompt, injecting the session's project metadata."""
+    system = _env.get_template(f"estimation/{version}/system.j2")
+    user = _env.get_template(f"estimation/{version}/user.j2")
+
+    context = {
+        "project_type": project_type.value,
+        "detail_level": detail_level.value,
+        "output_format": output_format.value,
+        "description": description,
+        "metadata": metadata,
+        "metadata_is_empty": metadata == ProjectMetadata(),
+    }
+
+    return system.render(**context), user.render(**context)
+
 
 def render_estimation_prompt(
     request: EstimationRequest,

@@ -1,0 +1,184 @@
+"""Integration tests for the session endpoints, with a fake LLM behind the real FastAPI app."""
+
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app.main import app
+from app.services import llm_service
+from app.sessions.store import SessionStore
+
+pytestmark = pytest.mark.anyio
+
+FORM = {
+    "project_type": "mobile_app",
+    "detail_level": "summary",
+    "output_format": "phases_table",
+}
+EXTRACTION_MARKER = "You extract project facts"
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+def build_pdf(text: str) -> bytes:
+    """Build a minimal one-page PDF whose text layer contains `text`."""
+    stream = f"BT /F1 12 Tf 50 700 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (len(objects) + 1, xref)
+    return out
+
+
+class FakeLLM:
+    """Stands in for LLMWrapper: records every call and answers deterministically."""
+
+    def __init__(self, metadata_updates: list[dict] | None = None) -> None:
+        self.calls: list[list[dict]] = []
+        self._metadata_updates = list(metadata_updates or [])
+
+    @property
+    def estimate_calls(self) -> list[list[dict]]:
+        return [c for c in self.calls if EXTRACTION_MARKER not in c[0]["content"]]
+
+    def complete_messages(self, messages: list[dict], max_tokens: int):
+        self.calls.append(messages)
+        if EXTRACTION_MARKER in messages[0]["content"]:
+            content = json.dumps(self._metadata_updates.pop(0) if self._metadata_updates else {})
+        else:
+            # The "estimate" depends on what the user message contains.
+            enterprise = "Salesforce" in messages[-1]["content"]
+            content = json.dumps(
+                {"total_cost_eur": 60000 if enterprise else 20000, "total_duration_weeks": 16 if enterprise else 6}
+            )
+        return SimpleNamespace(
+            model="fake-model", choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+        )
+
+
+@pytest.fixture
+def make_client(monkeypatch):
+    """Returns a factory building an AsyncClient wired to a fresh store and fake LLM."""
+
+    def factory(fake: FakeLLM, max_turns: int = 6) -> httpx.AsyncClient:
+        store = SessionStore(max_turns=max_turns)
+        monkeypatch.setattr("app.routers.sessions.get_session_store", lambda: store)
+        monkeypatch.setattr(llm_service, "get_llm_wrapper", lambda: fake)
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+    return factory
+
+
+async def new_session(client: httpx.AsyncClient) -> str:
+    response = await client.post("/sessions/")
+    assert response.status_code == 200
+    return response.json()["session_id"]
+
+
+async def estimate(client, session_id, transcription, files=None):
+    return await client.post(
+        f"/sessions/{session_id}/estimate",
+        data={"transcription": transcription, **FORM},
+        files=files or None,
+    )
+
+
+async def test_two_requests_update_project_metadata(make_client):
+    fake = FakeLLM(
+        metadata_updates=[
+            {"project_name": "GymBook", "assumed_team_size": 3,
+             "mentioned_technologies": ["Stripe"], "agreed_scope": "Booking app MVP"},
+            {"project_name": None, "assumed_team_size": 4,
+             "mentioned_technologies": ["Firebase", "Stripe"], "agreed_scope": None},
+        ]
+    )
+    async with make_client(fake) as client:
+        sid = await new_session(client)
+
+        first = await estimate(client, sid, "Mobile booking app for a gym, paying with Stripe.")
+        assert first.status_code == 200
+        meta = (await client.get(f"/sessions/{sid}/metadata")).json()
+        assert meta == {
+            "project_name": "GymBook", "assumed_team_size": 3,
+            "mentioned_technologies": ["Stripe"], "agreed_scope": "Booking app MVP",
+        }
+        # First turn: nothing known yet.
+        assert "No project context yet" in fake.estimate_calls[0][0]["content"]
+
+        second = await estimate(client, sid, "Also add push notifications using Firebase, team of 4.")
+        assert second.status_code == 200
+        meta = (await client.get(f"/sessions/{sid}/metadata")).json()
+        assert meta == {
+            "project_name": "GymBook",  # kept: null in the update does not erase it
+            "assumed_team_size": 4,  # overwritten
+            "mentioned_technologies": ["Stripe", "Firebase"],  # unioned, no duplicates
+            "agreed_scope": "Booking app MVP",
+        }
+        # Second turn: the system prompt carries the first turn's facts and its history.
+        second_call = fake.estimate_calls[1]
+        assert "GymBook" in second_call[0]["content"]
+        assert len(second_call) == 4  # system + (user, assistant) + new user
+
+
+async def test_pdf_content_changes_the_estimation(make_client):
+    fake = FakeLLM()
+    description = "Mobile app to manage appointments for a small clinic."
+    async with make_client(fake) as client:
+        plain = (await estimate(client, await new_session(client), description)).json()
+
+        pdf = build_pdf("Requirement: integrate with Salesforce CRM and SSO.")
+        with_pdf = await estimate(
+            client,
+            await new_session(client),
+            description,
+            files=[("attachments", ("requirements.pdf", pdf, "application/pdf"))],
+        )
+    assert with_pdf.status_code == 200
+
+    # The PDF text reached the LLM...
+    assert "Salesforce CRM" in fake.estimate_calls[1][-1]["content"]
+    assert "Salesforce" not in fake.estimate_calls[0][-1]["content"]
+    # ...and the estimation changed because of it.
+    cost_plain = json.loads(plain["text"])["total_cost_eur"]
+    cost_pdf = json.loads(with_pdf.json()["text"])["total_cost_eur"]
+    assert cost_pdf > cost_plain
+
+
+async def test_history_sent_to_llm_never_exceeds_max_turns(make_client):
+    max_turns = 3
+    fake = FakeLLM()
+    async with make_client(fake, max_turns=max_turns) as client:
+        sid = await new_session(client)
+        for turn in range(1, 9):
+            response = await estimate(client, sid, f"Turn {turn}: keep refining the booking app scope.")
+            assert response.status_code == 200
+
+    assert len(fake.estimate_calls) == 8
+    for turn, messages in enumerate(fake.estimate_calls, start=1):
+        system, *history, new_user = messages
+        assert system["role"] == "system" and new_user["role"] == "user"
+        assert len(history) <= max_turns * 2
+        assert len(history) % 2 == 0
+        assert history[:1] == [] or history[0]["role"] == "user"
+        assert len(history) == min(turn - 1, max_turns) * 2
+    # The oldest turns were dropped from the last request.
+    last_text = json.dumps(fake.estimate_calls[-1])
+    assert "Turn 1:" not in last_text and "Turn 4:" not in last_text
+    assert "Turn 5:" in last_text
