@@ -12,8 +12,7 @@ router = APIRouter(prefix="/api/v1", tags=["estimations"])
 async def create_estimation(payload: EstimationRequest) -> EstimationResponse:
     system, user = render_estimation_prompt(payload)
 
-    result = await LLMService().estimate(system, user)
-    return EstimationResponse(**result)
+    return await LLMService().estimate(system, user)
 
 
 @router.post("/estimate/stream")

@@ -121,8 +121,11 @@ for message in st.session_state.messages:
         if message["attachments"]:
             st.caption("Adjuntos: " + ", ".join(message["attachments"]))
     with st.chat_message("assistant"):
-        st.caption(f"Modelo: {message['model']} · Prompt: {message['prompt_version']}")
-        st.markdown(message["text"])
+        result = message["result"]
+        st.caption(f"Prompt: {message['prompt_version']} · Confianza: {result['confidence_pct']}%")
+        st.markdown(result["summary"])
+        st.markdown(f"**Total:** {result['total_cost_eur']} EUR · {result['total_duration_weeks']} semanas")
+        st.table(result["phases"])
 
 # Sidebar al final del script para reflejar el metadata actualizado tras la estimación
 with st.sidebar:

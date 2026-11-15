@@ -65,7 +65,6 @@ async def estimate_in_session(
     except UnsupportedAttachmentError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
 
-    result = await LLMService().conversational_estimate(
+    return await LLMService().conversational_estimate(
         enriched, session, form.project_type, form.detail_level, form.output_format
     )
-    return EstimationResponse(**result)

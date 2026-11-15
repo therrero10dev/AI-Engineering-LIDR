@@ -5,6 +5,7 @@ from litellm.litellm_core_utils.streaming_handler import CustomStreamWrapper
 from litellm.router import Router
 from litellm.types.utils import ModelResponse
 import structlog
+from pydantic import BaseModel
 
 
 log = structlog.get_logger()
@@ -38,6 +39,7 @@ class LLMWrapper:
         messages: list[dict],
         max_tokens: int,
         stream: bool = False,
+        response_format: type[BaseModel] | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "messages": messages,
@@ -45,10 +47,18 @@ class LLMWrapper:
         }
         if stream:
             kwargs["stream"] = True
+        if response_format is not None:
+            kwargs["response_format"] = response_format
 
         return kwargs
 
-    def complete(self, system_prompt: str, user_message: str, max_tokens: int) -> ModelResponse:
+    def complete(
+        self,
+        system_prompt: str,
+        user_message: str,
+        max_tokens: int,
+        response_format: type[BaseModel] | None = None,
+    ) -> ModelResponse:
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
@@ -56,7 +66,8 @@ class LLMWrapper:
 
         kwargs = self._build_call_kwargs(
             messages=messages,
-            max_tokens=max_tokens
+            max_tokens=max_tokens,
+            response_format=response_format,
         )
 
         response = self.router.completion(
@@ -69,9 +80,16 @@ class LLMWrapper:
 
         return response
 
-    def complete_messages(self, messages: list[dict], max_tokens: int) -> ModelResponse:
+    def complete_messages(
+        self,
+        messages: list[dict],
+        max_tokens: int,
+        response_format: type[BaseModel] | None = None,
+    ) -> ModelResponse:
         """Complete from a full message list (system + history + new user message)."""
-        kwargs = self._build_call_kwargs(messages=messages, max_tokens=max_tokens)
+        kwargs = self._build_call_kwargs(
+            messages=messages, max_tokens=max_tokens, response_format=response_format
+        )
         response = self.router.completion(model="estimator", **kwargs)
 
         if not isinstance(response, ModelResponse):

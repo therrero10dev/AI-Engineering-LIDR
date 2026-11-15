@@ -58,15 +58,29 @@ class FakeLLM:
     def estimate_calls(self) -> list[list[dict]]:
         return [c for c in self.calls if EXTRACTION_MARKER not in c[0]["content"]]
 
-    def complete_messages(self, messages: list[dict], max_tokens: int):
+    def complete_messages(self, messages: list[dict], max_tokens: int, response_format=None):
         self.calls.append(messages)
         if EXTRACTION_MARKER in messages[0]["content"]:
             content = json.dumps(self._metadata_updates.pop(0) if self._metadata_updates else {})
         else:
             # The "estimate" depends on what the user message contains.
             enterprise = "Salesforce" in messages[-1]["content"]
+            cost, weeks = (60000, 16) if enterprise else (20000, 6)
             content = json.dumps(
-                {"total_cost_eur": 60000 if enterprise else 20000, "total_duration_weeks": 16 if enterprise else 6}
+                {
+                    "summary": "Fake estimation for tests.",
+                    "total_duration_weeks": weeks,
+                    "total_cost_eur": cost,
+                    "confidence_pct": 80,
+                    "phases": [
+                        {
+                            "name": "Implementation",
+                            "duration_weeks": weeks,
+                            "cost_eur": cost,
+                            "summary": "All the work in one phase.",
+                        }
+                    ],
+                }
             )
         return SimpleNamespace(
             model="fake-model", choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
@@ -156,8 +170,8 @@ async def test_pdf_content_changes_the_estimation(make_client):
     assert "Salesforce CRM" in fake.estimate_calls[1][-1]["content"]
     assert "Salesforce" not in fake.estimate_calls[0][-1]["content"]
     # ...and the estimation changed because of it.
-    cost_plain = json.loads(plain["text"])["total_cost_eur"]
-    cost_pdf = json.loads(with_pdf.json()["text"])["total_cost_eur"]
+    cost_plain = plain["result"]["total_cost_eur"]
+    cost_pdf = with_pdf.json()["result"]["total_cost_eur"]
     assert cost_pdf > cost_plain
 
 
@@ -182,3 +196,36 @@ async def test_history_sent_to_llm_never_exceeds_max_turns(make_client):
     last_text = json.dumps(fake.estimate_calls[-1])
     assert "Turn 1:" not in last_text and "Turn 4:" not in last_text
     assert "Turn 5:" in last_text
+
+
+async def test_invalid_estimation_is_reprompted_until_valid(monkeypatch):
+    def payload(total: int) -> str:
+        return json.dumps(
+            {
+                "summary": "Fake estimation for tests.",
+                "total_duration_weeks": 4,
+                "total_cost_eur": total,
+                "confidence_pct": 80,
+                "phases": [
+                    {"name": "Build", "duration_weeks": 4, "cost_eur": 10000, "summary": "All the work."}
+                ],
+            }
+        )
+
+    answers = [payload(9000), payload(10000)]  # first one: total != sum of phases
+    calls: list[list[dict]] = []
+
+    class BadThenGoodLLM:
+        def complete_messages(self, messages, max_tokens, response_format=None):
+            calls.append(list(messages))
+            content = answers.pop(0)
+            return SimpleNamespace(
+                model="fake", choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+            )
+
+    monkeypatch.setattr(llm_service, "get_llm_wrapper", lambda: BadThenGoodLLM())
+    response = await llm_service.LLMService().estimate("system", "user")
+
+    assert response.result.total_cost_eur == 10000
+    assert len(calls) == 2
+    assert "total_cost_eur" in calls[1][-1]["content"]  # the error was fed back
