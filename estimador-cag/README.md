@@ -35,7 +35,18 @@ Se abre en http://localhost:8501. Por defecto la app llama a `http://localhost:8
 API_URL = "http://mi-servidor:8000"
 ```
 
-Al cargar la página la app crea una sesión nueva (`POST /sessions/`) y guarda su `session_id` en `st.session_state`. El formulario permite escribir la transcripción, adjuntar PDF o Word (`.docx`) y elegir tipo de proyecto, nivel de detalle y formato de salida. La barra lateral muestra el `project_metadata` actual de la sesión, y el botón **Nueva conversación** crea otra sesión y reinicia el estado.
+Al cargar la página la app crea una sesión nueva (`POST /sessions/`) y guarda su `session_id` en `st.session_state`. El formulario permite escribir la transcripción (máx. 2000 caracteres), adjuntar PDF o Word (`.docx`) y elegir tipo de proyecto, nivel de detalle y formato de salida.
+
+**Barra lateral**
+- **Opciones**: modo (`Actor` llama a `/estimate`, `Actor-Critic-Boss` a `/estimate-acb`) y tier (`Auto` deja decidir a las reglas, los demás lo fuerzan). Se aplican al instante.
+- **Memoria y tier**: mensajes en ventana, anclas, caracteres del resumen, tier resuelto y la regla que lo decidió (datos de `GET /sessions/{id}`).
+- **Metadata del proyecto** y el botón **Nueva conversación**.
+
+**Casos de prueba** (desplegable sobre el formulario)
+- **Casos golden**: carga cualquiera de los 16 de `evals/golden_dataset.json` en el formulario (con el tier que pida el caso) y abre una sesión nueva, salvo que desmarques la casilla. Después pulsas **Estimar**.
+- **Guion de memoria**: envía turnos preescritos uno a uno. El primero lleva un NDA (ancla); tras superar los 6 turnos de la ventana verás subir las anclas y el resumen en la barra lateral.
+
+Cada respuesta muestra el modo, el tier y la regla, y una foto de la memoria tras ese turno. En modo ACB añade un desplegable con la traza del Critic y el Boss por iteración. Un 400 de guardrail se muestra con su motivo.
 
 ## Endpoints
 
