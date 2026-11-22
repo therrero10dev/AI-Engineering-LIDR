@@ -10,7 +10,9 @@ from app.dependencies import get_cache, get_llm_wrapper, get_openai_client, get_
 from app.guardrails.input import check_input
 from app.guardrails.output import enforce_scope_response
 from app.prompts.loader import render_conversational_prompt
+from app.schemas.critic import CriticFeedback
 from app.schemas.estimations import (
+    ACBResponse,
     DetailLevel,
     EstimationRequest,
     EstimationResponse,
@@ -18,7 +20,9 @@ from app.schemas.estimations import (
     OutputFormat,
     ProjectType,
 )
+from app.services.boss import Boss
 from app.services.cache import EstimationCache
+from app.services.critic import Critic
 from app.sessions.compression import apply_compression
 from app.sessions.models import Session
 from app.sessions.tier_resolver import Tier, resolve_tier
@@ -157,6 +161,12 @@ class LLMService:
             tier=resolved_tier.value,
             tier_rule=tier_rule,
         )
+        await self._close_turn(session, transcription, answer)
+
+        return EstimationResponse(result=result, prompt_version=version)
+
+    async def _close_turn(self, session: Session, transcription: str, answer: str) -> None:
+        """Record the turn, compress the history and refresh the project metadata."""
         session.add_message(transcription, answer)
         await asyncio.to_thread(
             apply_compression,
@@ -167,7 +177,74 @@ class LLMService:
         )
         await self._update_metadata(session, transcription, answer)
 
-        return EstimationResponse(result=result, prompt_version=version)
+    async def estimate_with_acb(
+        self,
+        transcription: str,
+        session: Session,
+        project_type: ProjectType,
+        detail_level: DetailLevel,
+        output_format: OutputFormat,
+        tier: Tier | None = None,
+    ) -> ACBResponse:
+        """Actor-Critic-Boss variant of ``conversational_estimate``.
+
+        The session records only the final Boss-approved (or synthesised) result:
+        intermediate drafts are throwaway, so from the user's side the turn
+        produced exactly one assistant message.
+        """
+        resolved_tier, tier_rule = resolve_tier(
+            transcript=transcription, metadata=session.project_metadata, override=tier
+        )
+        session.last_resolved_tier = resolved_tier.value
+        session.last_tier_rule = tier_rule
+        version = self.settings.CONVERSATIONAL_PROMPT_VERSION
+        history = session.conversation_history.to_messages()
+
+        def actor(critic_feedback: CriticFeedback | None) -> EstimationResult:
+            # Re-render each iteration so the critic's feedback is woven into the prompt.
+            system, user = render_conversational_prompt(
+                transcription, project_type, detail_level, output_format,
+                session.project_metadata,
+                version=version,
+                tier=resolved_tier,
+                critic_feedback=critic_feedback,
+            )
+            messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user}]
+            draft, meta = self.llmWrapper.complete_structured(
+                messages, MAX_TOKENS, EstimationResult, MAX_VALIDATION_RETRIES
+            )
+            log.info(
+                "acb_actor_draft",
+                with_critic_feedback=critic_feedback is not None,
+                confidence_pct=draft.confidence_pct,
+                total_cost_eur=draft.total_cost_eur,
+                **meta,
+            )
+            return enforce_scope_response(draft)
+
+        critic = Critic(llm_wrapper=self.llmWrapper, model=self.settings.CRITIC_MODEL)
+
+        def review(draft: EstimationResult) -> CriticFeedback:
+            return critic.review(
+                transcript=transcription,
+                metadata=session.project_metadata,
+                tier=resolved_tier,
+                result=draft,
+            )
+
+        boss = Boss(max_iterations=self.settings.BOSS_MAX_ITERATIONS)
+        result, trace = await asyncio.to_thread(boss.run, actor=actor, critic=review)
+
+        log.info(
+            "acb_estimation_generated",
+            session_id=session.session_id,
+            decision=trace.final_decision,
+            iterations=trace.iterations_run,
+            tier=resolved_tier.value,
+            tier_rule=tier_rule,
+        )
+        await self._close_turn(session, transcription, result.model_dump_json())
+        return ACBResponse(result=result, prompt_version=version, acb=trace)
 
     async def _update_metadata(self, session: Session, transcription: str, answer: str) -> None:
         """Extract new project facts from the exchange and merge them into the session."""

@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.main import app
+from app.schemas.critic import CriticFeedback, CriticIssue
 from app.schemas.estimations import EstimationResult
 from app.services.cache import EstimationCache
 from app.services import llm_service
@@ -56,6 +57,8 @@ class FakeLLM:
     def __init__(self, metadata_updates: list[dict] | None = None) -> None:
         self.calls: list[list[dict]] = []
         self.summary_calls: list[list[dict]] = []
+        self.critic_calls: list[list[dict]] = []
+        self.critic_verdicts: list[CriticFeedback] = []
         self._metadata_updates = list(metadata_updates or [])
 
     @property
@@ -74,6 +77,12 @@ class FakeLLM:
 
     def complete_structured_chat(self, *, messages, response_model, model_override=None, max_tokens=0, max_retries=1):
         """Auxiliary path (summarizer): returns a canned summary and records the call."""
+        if response_model is CriticFeedback:
+            self.critic_calls.append(messages)
+            verdict = self.critic_verdicts.pop(0) if self.critic_verdicts else CriticFeedback(
+                verdict="accept", issues=[], confidence_in_review=90
+            )
+            return verdict, {"model": model_override, "latency_ms": 1}
         self.summary_calls.append(messages)
         result = response_model.model_validate({"summary": f"Summary #{len(self.summary_calls)}"})
         return result, {"model": model_override, "latency_ms": 1}
@@ -299,3 +308,72 @@ async def test_tier_is_resolved_from_context_and_overridable(make_client):
         )
         assert response.status_code == 200
         assert "resolved tier for this turn is pm" in fake.estimate_calls[1][0]["content"]
+
+
+async def estimate_acb(client, session_id, transcription):
+    return await client.post(
+        f"/sessions/{session_id}/estimate-acb", data={"transcription": transcription, **FORM}
+    )
+
+
+async def test_acb_accepts_first_draft(make_client):
+    fake = FakeLLM()
+    async with make_client(fake) as client:
+        sid = await new_session(client)
+        response = await estimate_acb(client, sid, "Mobile booking app for a gym, paying with Stripe.")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["acb"]["final_decision"] == "accept" and body["acb"]["iterations_run"] == 1
+    assert len(fake.estimate_calls) == 1 and len(fake.critic_calls) == 1
+
+
+async def test_acb_iterates_with_critic_feedback_and_records_one_turn(make_client):
+    fake = FakeLLM()
+    fake.critic_verdicts = [
+        CriticFeedback(
+            verdict="needs_iteration",
+            confidence_in_review=80,
+            issues=[CriticIssue(
+                category="unrealistic_estimate", severity="major", field_path="total_cost_eur",
+                description="Cost far too low for the scope.", suggested_fix="Raise the QA phase.",
+            )],
+        )
+    ]
+    async with make_client(fake) as client:
+        sid = await new_session(client)
+        response = await estimate_acb(client, sid, "Mobile booking app for a gym, paying with Stripe.")
+        await estimate(client, sid, "Also add push notifications to the booking app.")
+    body = response.json()
+    assert body["acb"]["iterations_run"] == 2 and body["acb"]["final_decision"] == "accept"
+    # The second actor prompt carries the critic's issue; the first does not.
+    assert "Cost far too low" in fake.estimate_calls[1][-1]["content"]
+    assert "<critic_feedback>" not in fake.estimate_calls[0][-1]["content"]
+    # Only the final result is recorded: the next turn sees system + ONE pair + new user.
+    assert len(fake.estimate_calls[-1]) == 4
+
+
+async def test_acb_synthesizes_when_critic_rejects(make_client):
+    fake = FakeLLM()
+    fake.critic_verdicts = [
+        CriticFeedback(
+            verdict="reject",
+            confidence_in_review=70,
+            issues=[CriticIssue(
+                category="hallucination", severity="critical", field_path="summary",
+                description="Invents a client that was never mentioned.",
+            )],
+        )
+    ]
+    async with make_client(fake) as client:
+        sid = await new_session(client)
+        response = await estimate_acb(client, sid, "Mobile booking app for a gym, paying with Stripe.")
+    body = response.json()
+    assert body["acb"]["final_decision"] == "synthesize"
+    assert "Open caveats" in body["result"]["summary"]
+    assert body["result"]["confidence_pct"] == 40  # 80 // 2
+
+
+async def test_acb_unknown_session_is_404(make_client):
+    async with make_client(FakeLLM()) as client:
+        response = await estimate_acb(client, "missing", "Mobile booking app for a gym, paying with Stripe.")
+    assert response.status_code == 404

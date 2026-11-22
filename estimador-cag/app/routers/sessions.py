@@ -8,6 +8,7 @@ import structlog
 from app.dependencies import get_session_store
 from app.guardrails.input import InputGuardrailViolation
 from app.schemas.estimations import (
+    ACBResponse,
     DetailLevel,
     EstimationRequest,
     EstimationResponse,
@@ -16,7 +17,7 @@ from app.schemas.estimations import (
 )
 from app.services.attachments import UnsupportedAttachmentError, merge_transcription
 from app.services.llm_service import LLMService
-from app.sessions.models import ProjectMetadata
+from app.sessions.models import ProjectMetadata, Session
 from app.sessions.store import SessionNotFoundError
 from app.sessions.tier_resolver import Tier
 
@@ -38,17 +39,20 @@ def get_session_metadata(session_id: str) -> ProjectMetadata:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/{session_id}/estimate", response_model=EstimationResponse)
-async def estimate_in_session(
+async def _prepare_turn(
     session_id: str,
-    transcription: Annotated[str, Form()],
-    project_type: Annotated[ProjectType, Form()],
-    detail_level: Annotated[DetailLevel, Form()],
-    output_format: Annotated[OutputFormat, Form()],
-    attachments: Annotated[list[UploadFile], File()] = [],
-    tier: Annotated[Tier | None, Form()] = None,
-) -> EstimationResponse:
-    """Estimate within a session from a transcription, optional PDF/Word attachments and the form options (multipart/form-data)."""
+    transcription: str,
+    project_type: ProjectType,
+    detail_level: DetailLevel,
+    output_format: OutputFormat,
+    attachments: list[UploadFile],
+) -> tuple[LLMService, Session, EstimationRequest, str]:
+    """Shared prelude of /estimate and /estimate-acb.
+
+    Looks the session up, validates the form, runs the input guardrails on the
+    typed text and merges the attachments' text. Returns ``(llm, session, form,
+    enriched_transcription)`` or raises the matching HTTP error.
+    """
     try:
         session = get_session_store().get_or_404(session_id)
     except SessionNotFoundError as exc:
@@ -82,7 +86,44 @@ async def estimate_in_session(
         enriched = await merge_transcription(form.description, attachments)
     except UnsupportedAttachmentError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
+    return llm, session, form, enriched
 
+
+@router.post("/{session_id}/estimate", response_model=EstimationResponse)
+async def estimate_in_session(
+    session_id: str,
+    transcription: Annotated[str, Form()],
+    project_type: Annotated[ProjectType, Form()],
+    detail_level: Annotated[DetailLevel, Form()],
+    output_format: Annotated[OutputFormat, Form()],
+    attachments: Annotated[list[UploadFile], File()] = [],
+    tier: Annotated[Tier | None, Form()] = None,
+) -> EstimationResponse:
+    """Estimate within a session from a transcription, optional PDF/Word attachments and the form options (multipart/form-data)."""
+    llm, session, form, enriched = await _prepare_turn(
+        session_id, transcription, project_type, detail_level, output_format, attachments
+    )
     return await llm.conversational_estimate(
+        enriched, session, form.project_type, form.detail_level, form.output_format, tier
+    )
+
+
+@router.post("/{session_id}/estimate-acb", response_model=ACBResponse)
+async def estimate_in_session_acb(
+    session_id: str,
+    transcription: Annotated[str, Form()],
+    project_type: Annotated[ProjectType, Form()],
+    detail_level: Annotated[DetailLevel, Form()],
+    output_format: Annotated[OutputFormat, Form()],
+    attachments: Annotated[list[UploadFile], File()] = [],
+    tier: Annotated[Tier | None, Form()] = None,
+) -> ACBResponse:
+    """Actor-Critic-Boss variant of ``/estimate``: same multipart contract, but a
+    Critic audits each draft and a Boss accepts, iterates or synthesises. The
+    response adds ``acb`` with the per-iteration trail."""
+    llm, session, form, enriched = await _prepare_turn(
+        session_id, transcription, project_type, detail_level, output_format, attachments
+    )
+    return await llm.estimate_with_acb(
         enriched, session, form.project_type, form.detail_level, form.output_format, tier
     )

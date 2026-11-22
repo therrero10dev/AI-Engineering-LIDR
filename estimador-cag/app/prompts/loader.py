@@ -1,7 +1,13 @@
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from app.schemas.estimations import DetailLevel, EstimationRequest, OutputFormat, ProjectType
+from app.schemas.estimations import (
+    DetailLevel,
+    EstimationRequest,
+    EstimationResult,
+    OutputFormat,
+    ProjectType,
+)
 from app.sessions.models import ProjectMetadata
 from structlog import get_logger
 
@@ -82,4 +88,24 @@ def render_conversation_summary_prompt(
     context = {"previous_summary": previous_summary or "", "evicted": evicted}
     system = _env.get_template(f"conversation_summary/{version}/system.j2").render(**context)
     user = _env.get_template(f"conversation_summary/{version}/user.j2").render(**context)
+    return system, user
+
+
+def render_critic_prompt(
+    *,
+    transcript: str,
+    metadata: ProjectMetadata,
+    tier: object,
+    result: EstimationResult,
+    version: str = "v1",
+) -> tuple[str, str]:
+    """Render the Critic prompts. ``tier`` may be a ``Tier`` or its string value."""
+    context = {
+        "transcript": transcript,
+        "metadata": metadata,
+        "tier": tier.value if hasattr(tier, "value") else str(tier),
+        "result": result,
+    }
+    system = _env.get_template(f"critic/{version}/system.j2").render(**context)
+    user = _env.get_template(f"critic/{version}/user.j2").render(**context)
     return system, user

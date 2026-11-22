@@ -2,6 +2,8 @@ from enum import Enum
 from fastapi import UploadFile
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.acb import BossTrace
+
 class ProjectType(str, Enum):
     MOBILE_APP = "mobile_app"
     WEB_SAAS = "web_saas"
@@ -77,6 +79,12 @@ class EstimationResponse(BaseModel):
     result: EstimationResult
     prompt_version: str
     cached: bool = False
+
+
+class ACBResponse(EstimationResponse):
+    """Conversational response plus the Actor-Critic-Boss audit trail (``acb``)."""
+
+    acb: BossTrace
 
 
 class MultimodalEstimationRequest(EstimationRequest):
