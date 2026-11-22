@@ -4,19 +4,21 @@ import re
 from collections.abc import AsyncIterator
 
 import structlog
-from pydantic import ValidationError
-from openai import AsyncOpenAI, OpenAI
 
 from app.config import Settings, get_settings
-from app.dependencies import get_llm_wrapper
+from app.dependencies import get_cache, get_llm_wrapper, get_openai_client, get_semantic_cache
+from app.guardrails.input import check_input
+from app.guardrails.output import enforce_scope_response
 from app.prompts.loader import render_conversational_prompt
 from app.schemas.estimations import (
     DetailLevel,
+    EstimationRequest,
     EstimationResponse,
     EstimationResult,
     OutputFormat,
     ProjectType,
 )
+from app.services.cache import EstimationCache
 from app.sessions.models import Session
 
 log = structlog.get_logger()
@@ -25,7 +27,7 @@ MAX_TOKENS = 4000
 PROMPT_VERSION = "v1"
 CONVERSATIONAL_PROMPT_VERSION = "v2"
 METADATA_MAX_TOKENS = 500
-MAX_VALIDATION_RETRIES = 2
+MAX_VALIDATION_RETRIES = 3
 METADATA_EXTRACTION_PROMPT = (
     "You extract project facts from an estimation conversation turn. "
     "Return ONLY a JSON object with the keys project_name (string|null), "
@@ -40,44 +42,75 @@ class LLMService:
         self.settings = settings or get_settings()
         self.llmWrapper = get_llm_wrapper()
 
-    async def estimate(self, system_prompt: str, user_message: str) -> EstimationResponse:
+    async def check_input(self, text: str) -> None:
+        """Input guardrails (moderation, prompt injection, PII). Raises
+        InputGuardrailViolation. Runs before any cache so flagged text is never served."""
+        await asyncio.to_thread(check_input, text, openai_client=get_openai_client())
+
+    async def estimate(
+        self, system_prompt: str, user_message: str, request: EstimationRequest | None = None
+    ) -> EstimationResponse:
+        """Stateless estimate. Order: exact cache, semantic cache, LLM; only
+        validated results are cached. The semantic cache needs ``request``."""
+        await self.check_input(request.description if request else user_message)
+        cache = get_cache()
+        key = EstimationCache.make_key(
+            system_prompt=system_prompt,
+            user_message=user_message,
+            model=self.llmWrapper.primary_model,
+            max_tokens=MAX_TOKENS,
+            thinking_budget=None,
+        )
+        cached = await asyncio.to_thread(cache.get, key)
+        if cached:
+            log.info("estimation_cache_hit", kind="exact", key_prefix=key[:24])
+            return EstimationResponse(
+                result=EstimationResult.model_validate(cached["result"]),
+                prompt_version=PROMPT_VERSION,
+                cached=True,
+            )
+
+        semantic = get_semantic_cache() if request is not None else None
+        if semantic is not None:
+            try:
+                hit = await asyncio.to_thread(semantic.lookup, request, PROMPT_VERSION)
+            except Exception:
+                log.warning("semantic_cache_lookup_failed", exc_info=True)
+                hit = None
+            if hit is not None:
+                log.info("estimation_cache_hit", kind="semantic")
+                return EstimationResponse(result=hit, prompt_version=PROMPT_VERSION, cached=True)
+
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
         result, _ = await self._structured_call(messages)
+        log.info(
+            "estimation_generated",
+            prompt_version=PROMPT_VERSION,
+            confidence_pct=result.confidence_pct,
+            total_cost_eur=result.total_cost_eur,
+            phases=len(result.phases),
+        )
+
+        await asyncio.to_thread(cache.set, key, {"result": result.model_dump(mode="json")})
+        if semantic is not None:
+            await asyncio.to_thread(semantic.store, request, result, PROMPT_VERSION)
         return EstimationResponse(result=result, prompt_version=PROMPT_VERSION)
 
     async def _structured_call(self, messages: list[dict]) -> tuple[EstimationResult, str]:
-        """Call the LLM expecting an EstimationResult; on validation failure, re-prompt
-        with the error so the model can fix it. Returns the result and the raw JSON."""
-        messages = list(messages)
-        for attempt in range(MAX_VALIDATION_RETRIES + 1):
-            response = await asyncio.to_thread(
-                self.llmWrapper.complete_messages, messages, MAX_TOKENS, EstimationResult
-            )
-            raw = response.choices[0].message.content or ""
-            try:
-                return EstimationResult.model_validate_json(raw), raw
-            except ValidationError as exc:
-                if attempt == MAX_VALIDATION_RETRIES:
-                    raise
-                log.warning("estimation_validation_failed", attempt=attempt + 1, error=str(exc))
-                problems = "; ".join(
-                    e["msg"] for e in exc.errors(include_url=False, include_input=False)
-                )
-                messages += [
-                    {"role": "assistant", "content": raw},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Your previous answer is invalid: {problems}. "
-                            "Recompute the totals from the phases and return the corrected JSON only."
-                        ),
-                    },
-                ]
-        raise AssertionError("unreachable")
-
+        """Structured call via Instructor: validator errors are fed back to the
+        model and it is re-prompted. Returns the result and its JSON."""
+        result, _meta = await asyncio.to_thread(
+            self.llmWrapper.complete_structured,
+            messages,
+            MAX_TOKENS,
+            EstimationResult,
+            MAX_VALIDATION_RETRIES,
+        )
+        result = enforce_scope_response(result)
+        return result, result.model_dump_json()
 
     async def conversational_estimate(
         self,
@@ -104,6 +137,13 @@ class LLMService:
         ]
         result, answer = await self._structured_call(messages)
 
+        log.info(
+            "conversational_estimation_generated",
+            session_id=session.session_id,
+            prompt_version=CONVERSATIONAL_PROMPT_VERSION,
+            confidence_pct=result.confidence_pct,
+            total_cost_eur=result.total_cost_eur,
+        )
         session.add_message(transcription, answer)
         await self._update_metadata(session, transcription, answer)
 

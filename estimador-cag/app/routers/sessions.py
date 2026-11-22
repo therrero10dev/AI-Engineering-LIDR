@@ -3,7 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import ValidationError
 
+import structlog
+
 from app.dependencies import get_session_store
+from app.guardrails.input import InputGuardrailViolation
 from app.schemas.estimations import (
     DetailLevel,
     EstimationRequest,
@@ -60,11 +63,24 @@ async def estimate_in_session(
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors(include_url=False, include_context=False)) from exc
 
+    # Guardrails run on what the user typed, not on attachment text (a PDF full
+    # of phone-like numbers would false-positive the PII heuristics).
+    llm = LLMService()
+    try:
+        await llm.check_input(form.description)
+    except InputGuardrailViolation as exc:
+        structlog.get_logger().info(
+            "estimation_blocked_by_input_guardrail", reason=exc.reason, message=exc.message
+        )
+        raise HTTPException(
+            status_code=400, detail={"reason": exc.reason, "message": exc.message}
+        ) from exc
+
     try:
         enriched = await merge_transcription(form.description, attachments)
     except UnsupportedAttachmentError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
 
-    return await LLMService().conversational_estimate(
+    return await llm.conversational_estimate(
         enriched, session, form.project_type, form.detail_level, form.output_format
     )
