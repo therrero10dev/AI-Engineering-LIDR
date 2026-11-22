@@ -23,8 +23,16 @@ def render_conversational_prompt(
     output_format: OutputFormat,
     metadata: ProjectMetadata,
     version: str = "v2",
+    *,
+    tier: object | None = None,
+    critic_feedback: object | None = None,
 ) -> tuple[str, str]:
-    """Render the session-aware prompt, injecting the session's project metadata."""
+    """Render the session-aware prompt, injecting the session's project metadata.
+
+    v2 carries only ``<project_metadata>``. v3 adds the ``<audience>`` block driven
+    by ``tier`` and the optional ``<critic_feedback>`` block consumed by the Boss.
+    Both degrade gracefully when their inputs are missing.
+    """
     system = _env.get_template(f"estimation/{version}/system.j2")
     user = _env.get_template(f"estimation/{version}/user.j2")
 
@@ -35,6 +43,8 @@ def render_conversational_prompt(
         "description": description,
         "metadata": metadata,
         "metadata_is_empty": metadata == ProjectMetadata(),
+        "tier": tier.value if hasattr(tier, "value") else (tier or "default"),
+        "critic_feedback": critic_feedback,
     }
 
     return system.render(**context), user.render(**context)

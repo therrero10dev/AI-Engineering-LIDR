@@ -18,6 +18,7 @@ from app.services.attachments import UnsupportedAttachmentError, merge_transcrip
 from app.services.llm_service import LLMService
 from app.sessions.models import ProjectMetadata
 from app.sessions.store import SessionNotFoundError
+from app.sessions.tier_resolver import Tier
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -45,6 +46,7 @@ async def estimate_in_session(
     detail_level: Annotated[DetailLevel, Form()],
     output_format: Annotated[OutputFormat, Form()],
     attachments: Annotated[list[UploadFile], File()] = [],
+    tier: Annotated[Tier | None, Form()] = None,
 ) -> EstimationResponse:
     """Estimate within a session from a transcription, optional PDF/Word attachments and the form options (multipart/form-data)."""
     try:
@@ -82,5 +84,5 @@ async def estimate_in_session(
         raise HTTPException(status_code=415, detail=str(exc)) from exc
 
     return await llm.conversational_estimate(
-        enriched, session, form.project_type, form.detail_level, form.output_format
+        enriched, session, form.project_type, form.detail_level, form.output_format, tier
     )

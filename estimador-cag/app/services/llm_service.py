@@ -21,12 +21,12 @@ from app.schemas.estimations import (
 from app.services.cache import EstimationCache
 from app.sessions.compression import apply_compression
 from app.sessions.models import Session
+from app.sessions.tier_resolver import Tier, resolve_tier
 
 log = structlog.get_logger()
 
 MAX_TOKENS = 4000
 PROMPT_VERSION = "v1"
-CONVERSATIONAL_PROMPT_VERSION = "v2"
 METADATA_MAX_TOKENS = 500
 MAX_VALIDATION_RETRIES = 3
 METADATA_EXTRACTION_PROMPT = (
@@ -120,6 +120,7 @@ class LLMService:
         project_type: ProjectType,
         detail_level: DetailLevel,
         output_format: OutputFormat,
+        tier: Tier | None = None,
     ) -> EstimationResponse:
         """Session-aware estimate.
 
@@ -127,9 +128,18 @@ class LLMService:
         v2 prompt from the session metadata, sends it with the history window, then
         records the turn and merges new project facts into the session.
         """
+        resolved_tier, tier_rule = resolve_tier(
+            transcript=transcription, metadata=session.project_metadata, override=tier
+        )
+        session.last_resolved_tier = resolved_tier.value
+        session.last_tier_rule = tier_rule
+
+        version = self.settings.CONVERSATIONAL_PROMPT_VERSION
         system, user = render_conversational_prompt(
             transcription, project_type, detail_level, output_format,
             session.project_metadata,
+            version=version,
+            tier=resolved_tier,
         )
         messages = [
             {"role": "system", "content": system},
@@ -141,9 +151,11 @@ class LLMService:
         log.info(
             "conversational_estimation_generated",
             session_id=session.session_id,
-            prompt_version=CONVERSATIONAL_PROMPT_VERSION,
+            prompt_version=version,
             confidence_pct=result.confidence_pct,
             total_cost_eur=result.total_cost_eur,
+            tier=resolved_tier.value,
+            tier_rule=tier_rule,
         )
         session.add_message(transcription, answer)
         await asyncio.to_thread(
@@ -155,7 +167,7 @@ class LLMService:
         )
         await self._update_metadata(session, transcription, answer)
 
-        return EstimationResponse(result=result, prompt_version=CONVERSATIONAL_PROMPT_VERSION)
+        return EstimationResponse(result=result, prompt_version=version)
 
     async def _update_metadata(self, session: Session, transcription: str, answer: str) -> None:
         """Extract new project facts from the exchange and merge them into the session."""

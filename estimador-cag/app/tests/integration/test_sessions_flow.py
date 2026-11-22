@@ -283,3 +283,19 @@ async def test_session_estimate_blocks_pii_with_400(make_client):
     assert response.status_code == 400
     assert response.json()["detail"]["reason"] == "pii"
     assert fake.calls == []
+
+
+async def test_tier_is_resolved_from_context_and_overridable(make_client):
+    fake = FakeLLM()
+    async with make_client(fake) as client:
+        sid = await new_session(client)
+        await estimate(client, sid, "Booking app under NDA for a private gym chain, team of five.")
+        assert "resolved tier for this turn is executive" in fake.estimate_calls[0][0]["content"]
+
+        # An explicit form value beats the rule chain.
+        response = await client.post(
+            f"/sessions/{sid}/estimate",
+            data={"transcription": "Same NDA project, now add reporting dashboards.", "tier": "pm", **FORM},
+        )
+        assert response.status_code == 200
+        assert "resolved tier for this turn is pm" in fake.estimate_calls[1][0]["content"]
