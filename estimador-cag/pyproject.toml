@@ -10,9 +10,12 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi[standard]>=0.156.8",
     "httpx>=0.28.1",
+    "instructor>=1.5",
     "litellm>=1.83.0",
-    "openai>=3.35.1",
+    "openai>=1.70.0,<3",
     "pydantic-settings>=2.16.1",
+    "redis>=5.0",
+    "redisvl>=0.3",
     "pypdf>=7.0.1",
     "python-docx>=1.2.0",
     "streamlit>=1.66.1",
@@ -22,4 +25,5 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "fakeredis>=2.20",
 ]
