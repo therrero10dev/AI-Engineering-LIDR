@@ -97,6 +97,22 @@ En cada turno de `LLMService.conversational_estimate`:
 
 La extracción es de mejor esfuerzo: si la segunda llamada falla o devuelve un JSON inválido, se registra un warning y la estimación se devuelve igualmente, con el metadata sin cambios. Cuesta una llamada extra al modelo por turno.
 
+## Evals
+
+`evals/` mide la calidad de las estimaciones contra 16 casos golden (`evals/golden_dataset.json`: CRM, fintech móvil, ETL, NDA, HIPAA, GDPR, equipo pequeño, microservicios, plazos ajustados y dos fuera de alcance, uno de ellos un prompt adversarial). Tres métricas binarias deterministas, sin LLM juez:
+
+- `SchemaAdherenceMetric`: la suma de fases coincide con el total, la confianza baja lleva el prefijo `Out of scope:` y el número de fases entra en el rango esperado.
+- `CostBoundsMetric`: coste y duración dentro de los rangos del caso; los casos fuera de alcance exigen la envoltura coste 0 / 1 semana.
+- `ContentRecallMetric`: el resumen y las fases mencionan los términos y tecnologías esperados.
+
+```bash
+uv run python -m evals.run --mode actor                  # /sessions/{id}/estimate
+uv run python -m evals.run --mode acb --limit 5          # /sessions/{id}/estimate-acb
+uv run python -m evals.run --mode actor --http http://localhost:8000 --output report.json
+```
+
+Por defecto corre en proceso con `TestClient` (usa tus API keys y Redis; **llama a LLMs reales**, con coste). Cada caso usa una sesión nueva. Un 400 de guardrail en un caso `expected_out_of_scope` cuenta como resultado fuera de alcance. Sale con código 1 si algún caso falla. Los tests de `app/tests/evals/` no llaman a ningún LLM.
+
 ## Configuración
 
 Gestionada con Pydantic `BaseSettings` en `app/config.py`, leyendo variables de `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `PRIMARY_MODEL`, `FALLBACK_MODEL`, …). Las llamadas al LLM pasan por LiteLLM con un modelo principal y otro de fallback.
