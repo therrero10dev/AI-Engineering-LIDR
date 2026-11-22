@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import structlog
 
@@ -28,6 +28,39 @@ def create_session() -> dict:
     """Create a new session and return its ID."""
     session = get_session_store().create()
     return {"session_id": session.session_id}
+
+
+class SessionInfoResponse(BaseModel):
+    """Debug view of a session: memory-compression and tier state."""
+
+    session_id: str
+    message_count: int
+    max_turns: int
+    metadata: ProjectMetadata
+    anchors_count: int
+    summary_chars: int
+    last_resolved_tier: str | None
+    last_tier_rule: str | None
+
+
+@router.get("/{session_id}", response_model=SessionInfoResponse)
+def get_session(session_id: str) -> SessionInfoResponse:
+    """Expose what the memory and tier machinery did for this session."""
+    try:
+        session = get_session_store().get_or_404(session_id)
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    history = session.conversation_history
+    return SessionInfoResponse(
+        session_id=session.session_id,
+        message_count=len(history.messages),
+        max_turns=history.max_turns,
+        metadata=session.project_metadata,
+        anchors_count=len(history.anchors),
+        summary_chars=len(history.summary or ""),
+        last_resolved_tier=session.last_resolved_tier,
+        last_tier_rule=session.last_tier_rule,
+    )
 
 
 @router.get("/{session_id}/metadata", response_model=ProjectMetadata)

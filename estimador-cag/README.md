@@ -42,7 +42,9 @@ Al cargar la página la app crea una sesión nueva (`POST /sessions/`) y guarda 
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/sessions/` | Crea una sesión y devuelve su `session_id`. |
-| `POST` | `/sessions/{session_id}/estimate` | Estimación conversacional (`multipart/form-data`): `transcription`, `project_type`, `detail_level`, `output_format` y `attachments` opcionales (PDF / `.docx`). Devuelve 404 si la sesión no existe, 415 si un adjunto no es PDF/`.docx` y 422 si el formulario no es válido. |
+| `POST` | `/sessions/{session_id}/estimate` | Estimación conversacional (`multipart/form-data`): `transcription`, `project_type`, `detail_level`, `output_format`, `tier` opcional (`executive|pm|developer|default`) y `attachments` opcionales (PDF / `.docx`). Devuelve 404 si la sesión no existe, 415 si un adjunto no es PDF/`.docx` y 422 si el formulario no es válido. |
+| `POST` | `/sessions/{session_id}/estimate-acb` | Igual que `/estimate` pero con Actor-Critic-Boss: un Critic audita cada borrador y un Boss acepta, itera o sintetiza. La respuesta añade `acb` con la traza por iteración. |
+| `GET` | `/sessions/{session_id}` | Vista de debug: `message_count`, `max_turns`, `metadata`, `anchors_count`, `summary_chars`, `last_resolved_tier`, `last_tier_rule`. |
 | `GET` | `/sessions/{session_id}/metadata` | Devuelve el `project_metadata` acumulado en la sesión. |
 | `POST` | `/api/v1/estimate` | Estimación sin sesión. |
 | `POST` | `/api/v1/estimate/stream` | Estimación sin sesión, con respuesta en streaming. |
@@ -60,8 +62,20 @@ uv run pytest
 
 Cada sesión (en memoria, se pierde al reiniciar el servidor) guarda:
 
-- **Historial de conversación**: pares usuario/asistente, limitado a las últimas `max_turns` interacciones (6 por defecto, es decir, 12 mensajes). Al superar el límite se descartan los turnos más antiguos, manteniendo siempre turnos completos.
-- **`project_metadata`**: datos destilados del proyecto (`project_name`, `assumed_team_size`, `mentioned_technologies`, `agreed_scope`) que sobreviven al truncado del historial.
+- **Memoria híbrida** (`app/sessions/compression/`). `to_messages()` compone `[resumen] + anclas + ventana reciente`:
+  - **Ventana deslizante**: últimos `MAX_CONVERSATION_TURNS` pares usuario/asistente (6 por defecto).
+  - **Anclas**: al salir un turno de la ventana, `AnchorDetector` mira el mensaje del usuario con 8 regex (NDA, contrato firmado, scope congelado, presupuesto fijado, compliance, deadline duro, obligación contractual, compromiso explícito). Si casa, el par se guarda literal en `anchors` y nunca se evicta. `ANCHOR_DETECTION_MODE=llm` usa un clasificador con Instructor.
+  - **Resumen acumulativo**: los pares no-ancla evictados se pliegan en un único `summary` (`COMPRESSION_MODEL`). Si el summarizer falla se conserva el resumen anterior.
+- **`project_metadata`**: datos destilados del proyecto (`project_name`, `assumed_team_size`, `mentioned_technologies`, `agreed_scope`) que sobreviven al truncado.
+- **Tier dinámico** (`app/sessions/tier_resolver.py`): audiencia del prompt v3. Un `tier` explícito gana; si no, la primera regla que case: `nda_detected` y `regulatory_context` → executive, `technical_audience` (2+ keywords técnicas) → developer, `low_budget_pm` (equipo ≤ 2) → pm; si no, default. Se guarda en `last_resolved_tier` / `last_tier_rule`.
+
+### Actor-Critic-Boss
+
+`/estimate-acb` ejecuta el Actor (la estimación normal), el Critic (`CRITIC_MODEL`, devuelve `CriticFeedback` estructurado con veredicto accept/needs_iteration/reject e issues) y el Boss (sin LLM propio). El Boss acepta, itera con el feedback (hasta `BOSS_MAX_ITERATIONS`, 3 por defecto) o sintetiza el último borrador con los caveats y la confianza reducida. Si el Critic falla se acepta el borrador. La sesión solo registra el resultado final.
+
+### Observabilidad del wrapper LLM
+
+Cada llamada del wrapper devuelve `meta` con `latency_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `model` y `provider`, y la registra en el log. La tabla de precios por millón de tokens es `MODEL_COSTS` en `app/services/llm_wrapper.py`; un modelo que no esté ahí cuenta coste 0.
 
 ### Adjuntos: se procesan en local
 

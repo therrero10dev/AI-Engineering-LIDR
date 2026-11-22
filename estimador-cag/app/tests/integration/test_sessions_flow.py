@@ -377,3 +377,25 @@ async def test_acb_unknown_session_is_404(make_client):
     async with make_client(FakeLLM()) as client:
         response = await estimate_acb(client, "missing", "Mobile booking app for a gym, paying with Stripe.")
     assert response.status_code == 404
+
+
+async def test_get_session_exposes_debug_state(make_client):
+    fake = FakeLLM()
+    async with make_client(fake, max_turns=2) as client:
+        sid = await new_session(client)
+        empty = (await client.get(f"/sessions/{sid}")).json()
+        assert empty["message_count"] == 0 and empty["last_resolved_tier"] is None
+
+        await estimate(client, sid, "We signed the NDA with the client last week, keep it confidential.")
+        for turn in range(2, 5):
+            await estimate(client, sid, f"Turn {turn}: keep refining the booking app scope.")
+        info = (await client.get(f"/sessions/{sid}")).json()
+        missing = await client.get("/sessions/nope")
+
+    assert info["session_id"] == sid
+    assert info["message_count"] == 4  # window of max_turns=2 pairs
+    assert info["max_turns"] == 2
+    assert info["anchors_count"] == 2  # the NDA turn (user + assistant) was promoted
+    assert info["summary_chars"] > 0  # the evicted plain turn was summarised
+    assert (info["last_resolved_tier"], info["last_tier_rule"]) == ("default", "default")
+    assert missing.status_code == 404
