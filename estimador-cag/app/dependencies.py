@@ -19,7 +19,7 @@ log = structlog.get_logger()
 
 @lru_cache
 def get_session_store() -> SessionStore:
-    return SessionStore()
+    return SessionStore(max_turns=get_settings().MAX_CONVERSATION_TURNS)
 
 
 @lru_cache

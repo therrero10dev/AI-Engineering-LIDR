@@ -55,6 +55,7 @@ class FakeLLM:
 
     def __init__(self, metadata_updates: list[dict] | None = None) -> None:
         self.calls: list[list[dict]] = []
+        self.summary_calls: list[list[dict]] = []
         self._metadata_updates = list(metadata_updates or [])
 
     @property
@@ -70,6 +71,12 @@ class FakeLLM:
         return SimpleNamespace(
             model="fake-model", choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
         )
+
+    def complete_structured_chat(self, *, messages, response_model, model_override=None, max_tokens=0, max_retries=1):
+        """Auxiliary path (summarizer): returns a canned summary and records the call."""
+        self.summary_calls.append(messages)
+        result = response_model.model_validate({"summary": f"Summary #{len(self.summary_calls)}"})
+        return result, {"model": model_override, "latency_ms": 1}
 
     def complete_structured(self, messages, max_tokens, response_model, max_retries=3):
         self.calls.append(messages)
@@ -200,14 +207,29 @@ async def test_history_sent_to_llm_never_exceeds_max_turns(make_client):
     for turn, messages in enumerate(fake.estimate_calls, start=1):
         system, *history, new_user = messages
         assert system["role"] == "system" and new_user["role"] == "user"
-        assert len(history) <= max_turns * 2
-        assert len(history) % 2 == 0
-        assert history[:1] == [] or history[0]["role"] == "user"
-        assert len(history) == min(turn - 1, max_turns) * 2
-    # The oldest turns were dropped from the last request.
+        # Evicted turns are folded into one synthetic summary message, so the live
+        # window itself never exceeds max_turns.
+        has_summary = bool(history) and history[0]["content"].startswith("[Earlier conversation summary")
+        window = history[1:] if has_summary else history
+        assert len(window) == min(turn - 1, max_turns) * 2
+        assert has_summary == (turn - 1 > max_turns)
+    # The oldest turns were dropped verbatim from the last request.
     last_text = json.dumps(fake.estimate_calls[-1])
     assert "Turn 1:" not in last_text and "Turn 4:" not in last_text
     assert "Turn 5:" in last_text
+    assert "Summary #" in last_text
+
+
+async def test_anchor_turn_survives_eviction_verbatim(make_client):
+    fake = FakeLLM()
+    async with make_client(fake, max_turns=2) as client:
+        sid = await new_session(client)
+        await estimate(client, sid, "We signed the NDA with the client last week, keep it confidential.")
+        for turn in range(2, 6):
+            await estimate(client, sid, f"Turn {turn}: keep refining the booking app scope.")
+
+    last_text = json.dumps(fake.estimate_calls[-1])
+    assert "signed the NDA" in last_text  # promoted to anchor, not summarised away
 
 
 async def test_estimate_second_identical_call_is_served_from_cache(make_client):

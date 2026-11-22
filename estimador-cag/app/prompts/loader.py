@@ -57,3 +57,19 @@ def render_estimation_prompt(
     logger.info(f"Rendering estimation prompt with context: {context}")
 
     return system.render(**context), user.render(**context)
+
+
+def render_conversation_summary_prompt(
+    *,
+    previous_summary: str | None,
+    evicted: list,
+    version: str = "v1",
+) -> tuple[str, str]:
+    """Render the prompts used by the ``CumulativeSummarizer``.
+
+    ``evicted`` is a list of ``Message``-like objects (``role``, ``content``).
+    """
+    context = {"previous_summary": previous_summary or "", "evicted": evicted}
+    system = _env.get_template(f"conversation_summary/{version}/system.j2").render(**context)
+    user = _env.get_template(f"conversation_summary/{version}/user.j2").render(**context)
+    return system, user

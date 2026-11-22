@@ -19,6 +19,7 @@ from app.schemas.estimations import (
     ProjectType,
 )
 from app.services.cache import EstimationCache
+from app.sessions.compression import apply_compression
 from app.sessions.models import Session
 
 log = structlog.get_logger()
@@ -132,7 +133,7 @@ class LLMService:
         )
         messages = [
             {"role": "system", "content": system},
-            *session.conversation_history.get_messages(),
+            *session.conversation_history.to_messages(),
             {"role": "user", "content": user},
         ]
         result, answer = await self._structured_call(messages)
@@ -145,6 +146,13 @@ class LLMService:
             total_cost_eur=result.total_cost_eur,
         )
         session.add_message(transcription, answer)
+        await asyncio.to_thread(
+            apply_compression,
+            session.conversation_history,
+            llm_wrapper=self.llmWrapper,
+            compression_model=self.settings.COMPRESSION_MODEL,
+            anchor_detection_mode=self.settings.ANCHOR_DETECTION_MODE,
+        )
         await self._update_metadata(session, transcription, answer)
 
         return EstimationResponse(result=result, prompt_version=CONVERSATIONAL_PROMPT_VERSION)
