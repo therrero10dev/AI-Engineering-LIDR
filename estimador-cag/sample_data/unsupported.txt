@@ -1,0 +1,1 @@
+Plain text files are not accepted by the app.

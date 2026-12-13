@@ -1,0 +1,395 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R] /Count 7 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 2728 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+(FleetPulse - Product discovery call \(transcript\)) Tj T*
+() Tj T*
+(Date: 12 March, 10:00-11:35. Channel: video call \(recorded and auto-transcribed\).) Tj T*
+(Attendees: Marta \(product manager\), Javier \(CTO\), Lucia \(head of operations\),) Tj T*
+(Andres \(sales lead\), Priya \(UX designer\), Dmitri \(finance, joined at 10:40\).) Tj T*
+() Tj T*
+(Marta: OK, I think everyone is in. Thanks for making time. Goal for today: agree on what FleetPulse) Tj T*
+(    v1 actually is, so we can get a serious estimate out of the agency.) Tj T*
+() Tj T*
+(Javier: Before we start, can I just say I still think we are rushing. Last quarter we said we would) Tj T*
+(    not start anything new until the billing migration was done.) Tj T*
+() Tj T*
+(Marta: Billing is done, Javier. It shipped on the 28th. That's why we're here.) Tj T*
+() Tj T*
+(Javier: Fine. Sorry. Go ahead.) Tj T*
+() Tj T*
+(Lucia: Can I start with the problem? Because I feel every time we meet we jump straight to screens.) Tj T*
+(    Right now my dispatchers track about 140 trucks with spreadsheets and WhatsApp groups. Drivers) Tj T*
+(    send photos of delivery notes, someone retypes them, and we invoice three weeks late.) Tj T*
+() Tj T*
+(Andres: And that's exactly what customers complain about when they churn. Two of the three accounts) Tj T*
+(    we lost this year said 'no visibility on where my goods are'.) Tj T*
+() Tj T*
+(Marta: So the core is: live visibility of vehicles, plus getting rid of the paper. Agreed?) Tj T*
+() Tj T*
+(Lucia: Agreed. But visibility for whom? Our dispatchers, or also our customers?) Tj T*
+() Tj T*
+(Andres: Both. Customers need a tracking page, something like a parcel tracking link. If they can) Tj T*
+(    self-serve they stop calling us.) Tj T*
+() Tj T*
+(Javier: That's a very different product. An internal dispatcher console is one thing. A public) Tj T*
+(    customer portal means authentication, multi-tenancy, data isolation, GDPR. It doubles the work.) Tj T*
+() Tj T*
+(Andres: It doesn't have to be a full portal. A read-only link per shipment, no login. Like those) Tj T*
+(    courier links.) Tj T*
+() Tj T*
+(Javier: A signed URL with an expiry, then. That I can live with.) Tj T*
+() Tj T*
+(Priya: Can I ask who the primary user is for v1? Because the dispatcher console and the driver app) Tj T*
+(    are completely different design problems.) Tj T*
+() Tj T*
+(Lucia: Driver app first. If the drivers don't capture data at the source, the dispatchers see) Tj T*
+(    nothing. Honestly the console can start as a very basic list and map.) Tj T*
+() Tj T*
+(Marta: Hold on, let's write this down. Driver app, dispatcher console, shipment tracking link. Three) Tj T*
+(    surfaces.) Tj T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+7 0 obj
+<< /Length 2522 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+() Tj T*
+(Dmitri: Sorry, I'm late, I was in the budget review. What did I miss? And is there a number yet?) Tj T*
+() Tj T*
+(Marta: No number yet, that's the point of the estimate. We are about to describe the scope. Last) Tj T*
+(    time you mentioned a ceiling?) Tj T*
+() Tj T*
+(Dmitri: Board approved up to 90k for this year, but that includes hosting and any licences. I would) Tj T*
+(    be much happier at 60 to 70.) Tj T*
+() Tj T*
+(Javier: 60 for three surfaces and integrations, in four months? Not realistic.) Tj T*
+() Tj T*
+(Dmitri: I'm not saying it's realistic, I'm saying that's what I'd be happy with.) Tj T*
+() Tj T*
+(Marta: OK. Let's keep it as a soft constraint: ideally under 70k, hard ceiling 90k. Timeline, Lucia?) Tj T*
+() Tj T*
+(Lucia: Peak season starts in September. I need drivers on the app by mid August at the latest, so) Tj T*
+(    training can happen. Working backwards, that's around five months from now.) Tj T*
+() Tj T*
+(Javier: Five months, fine. That's more comfortable than the four I heard last week.) Tj T*
+() Tj T*
+(Andres: Can we go back to the driver app? What does it need to do on day one?) Tj T*
+() Tj T*
+(Lucia: Login, see today's route and stops, mark a stop as delivered, take a photo of the signed) Tj T*
+(    delivery note, report an incident, like damaged goods or customer absent.) Tj T*
+() Tj T*
+(Priya: Does it need to work offline? Drivers go through areas with no coverage, I assume.) Tj T*
+() Tj T*
+(Lucia: Yes, absolutely. Pyrenees routes, parts of Extremadura. If it needs signal to mark a delivery) Tj T*
+(    it's useless.) Tj T*
+() Tj T*
+(Javier: That changes the architecture. Local storage, a sync queue, conflict handling. I'd say) Tj T*
+(    offline-first adds 25 or 30 percent to the mobile effort.) Tj T*
+() Tj T*
+(Marta: Noted: offline-first is mandatory for the driver app.) Tj T*
+() Tj T*
+(Priya: iOS and Android both? Or are the drivers all on company phones?) Tj T*
+() Tj T*
+(Lucia: Mixed. About 60 percent have their own Android phones, some older ones. The company has maybe) Tj T*
+(    30 iPhones from the old programme.) Tj T*
+() Tj T*
+(Javier: Then cross-platform. React Native or Flutter. I don't want two native codebases.) Tj T*
+() Tj T*
+(Andres: My cousin builds everything in Flutter, he says it's way faster.) Tj T*
+() Tj T*
+(Javier: Andres, with respect, that's not an argument. We have two people who know React already. I'd) Tj T*
+(    go React Native, unless the agency strongly prefers otherwise.) Tj T*
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+9 0 obj
+<< /Length 2352 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+() Tj T*
+(Marta: Let's leave the framework to the agency, but write down the preference: React Native, team) Tj T*
+(    already knows React.) Tj T*
+() Tj T*
+(Dmitri: Quick question. Are we paying for map licences per request? I got burned by Google Maps last) Tj T*
+(    time.) Tj T*
+() Tj T*
+(Javier: Yes, Google Maps Platform is metered. For 140 vehicles reporting positions every 30 seconds) Tj T*
+(    the tile and geocoding costs are not zero. There's Mapbox, or OpenStreetMap with a hosted tile) Tj T*
+(    provider, which is cheaper.) Tj T*
+() Tj T*
+(Dmitri: Please pick the cheaper one. Unless quality is awful.) Tj T*
+() Tj T*
+(Priya: Mapbox looks good and it's customisable. I'd lean that way for the design reasons.) Tj T*
+() Tj T*
+(Javier: We can decide when we see the volumes. Put 'map provider TBD, cost sensitive'.) Tj T*
+() Tj T*
+(Marta: Next: the dispatcher console. Lucia, what does it need?) Tj T*
+() Tj T*
+(Lucia: A live map with all trucks, colour by status. A list of today's shipments with filters.) Tj T*
+(    Assigning shipments to drivers, drag and drop would be great. And an alert when a truck is late) Tj T*
+(    or stopped for too long.) Tj T*
+() Tj T*
+(Javier: Drag and drop assignment is nice to have. Route optimisation is a whole other universe, I) Tj T*
+(    hope nobody is expecting that.) Tj T*
+() Tj T*
+(Lucia: Honestly, yes, a bit. Right now Carmen does the routes in her head and she's retiring in a) Tj T*
+(    year.) Tj T*
+() Tj T*
+(Javier: So 'suggest a route automatically'. Lucia, that's weeks of work on its own and the results) Tj T*
+(    are usually mediocre without tuning.) Tj T*
+() Tj T*
+(Lucia: OK. Not v1 then. But please write it as phase two.) Tj T*
+() Tj T*
+(Marta: Phase two: route optimisation. Written down.) Tj T*
+() Tj T*
+(Andres: Can I come back to the customer link? What would customers see?) Tj T*
+() Tj T*
+(Priya: Status timeline, estimated arrival, last known position on a map, and the proof of delivery) Tj T*
+(    photo once it's done. No login.) Tj T*
+() Tj T*
+(Andres: And a notification, email or SMS, when the truck is 30 minutes away. That one alone would) Tj T*
+(    sell the product to retailers.) Tj T*
+() Tj T*
+(Javier: SMS costs money per message. Email is basically free. I'd start with email and put SMS) Tj T*
+(    behind a flag.) Tj T*
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 11 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+11 0 obj
+<< /Length 2302 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+() Tj T*
+(Dmitri: How much per SMS?) Tj T*
+() Tj T*
+(Javier: Around 5 to 8 cents depending on the provider. With the volumes Lucia mentioned, maybe 1,500) Tj T*
+(    deliveries a day, that's up to a hundred euros a day if every customer got one.) Tj T*
+() Tj T*
+(Dmitri: No. Email only for now.) Tj T*
+() Tj T*
+(Andres: Fine, but I'm telling you we'll regret it.) Tj T*
+() Tj T*
+(Marta: We'll revisit after launch. Moving on: integrations. Javier, you mentioned we have an ERP?) Tj T*
+() Tj T*
+(Javier: SAP Business One, on premises, and honestly a bit of a nightmare. Orders come out of it as) Tj T*
+(    CSV exports today. We'd import shipments from there and push back the delivered status for) Tj T*
+(    invoicing.) Tj T*
+() Tj T*
+(Lucia: Which is the thing that fixes the three-week invoicing delay. So that integration is not) Tj T*
+(    optional.) Tj T*
+() Tj T*
+(Javier: Then it is a big risk item. I haven't looked at their API in two years. If it's CSV over) Tj T*
+(    SFTP we're fine, if we have to use the DI API on a Windows server it's another story.) Tj T*
+() Tj T*
+(Marta: Let's add: ERP integration, SAP B1, mechanism to be confirmed, high risk.) Tj T*
+() Tj T*
+(Dmitri: Does this affect the licence costs? SAP wants money for every extra connection, I know that) Tj T*
+(    much.) Tj T*
+() Tj T*
+(Javier: Possibly. I'll ask our reseller. Don't count on it being free.) Tj T*
+() Tj T*
+(Priya: Can I raise accessibility? Some of our dispatchers are older, and drivers use this in a truck) Tj T*
+(    cabin, in sunlight, with gloves sometimes. Big buttons, high contrast.) Tj T*
+() Tj T*
+(Lucia: Yes, please. That has been the failure of every tool we have tried.) Tj T*
+() Tj T*
+(Marta: Good. Design requirement: large touch targets, high contrast, usable one-handed.) Tj T*
+() Tj T*
+(Javier: Authentication. Drivers: PIN or phone number plus code. Dispatchers: company SSO, we are on) Tj T*
+(    Microsoft 365.) Tj T*
+() Tj T*
+(Lucia: Drivers will forget passwords, so no passwords for them please.) Tj T*
+() Tj T*
+(Javier: Phone number plus SMS code then. That's a tiny volume of SMS, it's fine.) Tj T*
+() Tj T*
+(Dmitri: As long as it's tiny.) Tj T*
+() Tj T*
+(Marta: Roles then: driver, dispatcher, admin. Does the admin need anything special?) Tj T*
+ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 13 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+13 0 obj
+<< /Length 2376 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+() Tj T*
+(Lucia: User management, vehicles, customers. And reports.) Tj T*
+() Tj T*
+(Andres: Reports for customers too. On-time delivery percentage per month. They love a nice PDF.) Tj T*
+() Tj T*
+(Javier: Here we go again. Customer-facing reports means customer accounts.) Tj T*
+() Tj T*
+(Andres: Not accounts, I'd send them by email. Generated monthly, automatically.) Tj T*
+() Tj T*
+(Javier: Ugh. OK, that's a scheduled job and a PDF template. Small, but it is scope.) Tj T*
+() Tj T*
+(Marta: Is it v1 or later?) Tj T*
+() Tj T*
+(Andres: Later. Honestly the tracking link is what matters for the pitch.) Tj T*
+() Tj T*
+(Marta: Later it is. Noting: monthly customer PDF reports, phase two.) Tj T*
+() Tj T*
+(Priya: I need to ask about branding. Do customers see our brand or do they get white-label?) Tj T*
+() Tj T*
+(Andres: Ours for now. White-label is a feature we can charge for later.) Tj T*
+() Tj T*
+(Priya: Perfect, that makes my life easier.) Tj T*
+() Tj T*
+(Lucia: One more thing about the photos. The delivery note photo should be readable. If it's blurry,) Tj T*
+(    the invoicing team rejects it. Can the app check quality?) Tj T*
+() Tj T*
+(Javier: Blur detection on device is possible, there are libraries. I'd call it a nice to have. OCR) Tj T*
+(    of the note is a different thing and I'd say no for v1.) Tj T*
+() Tj T*
+(Lucia: Fine. Just the photo, then.) Tj T*
+() Tj T*
+(Marta: Data volumes: 140 vehicles, 1,500 deliveries a day, each with a photo, roughly 2 MB after) Tj T*
+(    compression. That's about 3 GB a day, 90 a month. Javier, storage?) Tj T*
+() Tj T*
+(Javier: Object storage, cheap. We keep photos for 24 months for legal reasons, so roughly 2 TB at) Tj T*
+(    the end. Maybe 40 euros a month. Not a worry.) Tj T*
+() Tj T*
+(Dmitri: Where's it hosted? EU, I assume, because of GDPR.) Tj T*
+() Tj T*
+(Javier: EU region, yes. We're on AWS already, I'd stay there.) Tj T*
+() Tj T*
+(Marta: Right. We've been going for an hour. Let me try to summarise and you tell me what's wrong.) Tj T*
+() Tj T*
+(Marta: V1: driver app with offline mode, route and stops, delivery confirmation with photo, incident) Tj T*
+(    reports. Dispatcher web console with live map, shipment list, manual assignment, late alerts.) Tj T*
+(    Public tracking link with email notifications. SAP import and export. Roles and SSO. Phase two:) Tj T*
+ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 15 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+15 0 obj
+<< /Length 2532 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+(    route optimisation, SMS notifications, customer PDF reports, white-label.) Tj T*
+() Tj T*
+(Lucia: That's it. Except you forgot the incident reports show up in the console.) Tj T*
+() Tj T*
+(Marta: Right, adding it.) Tj T*
+() Tj T*
+(Javier: I want to push back on one thing: manual assignment with drag and drop. If we say v1 has a) Tj T*
+(    list where the dispatcher picks a driver from a dropdown, it's a third of the effort.) Tj T*
+() Tj T*
+(Lucia: I can live with a dropdown at the start. Please make drag and drop phase two.) Tj T*
+() Tj T*
+(Priya: I can design the dropdown in a way that doesn't look like 1998. Promise.) Tj T*
+() Tj T*
+(Marta: Updated. Dropdown assignment in v1.) Tj T*
+() Tj T*
+(Dmitri: So team size. Javier, who builds this? I won't pay a full agency for ever.) Tj T*
+() Tj T*
+(Javier: I'd say the agency provides three or four people: a tech lead, two developers, maybe a part-) Tj T*
+(    time QA and a designer. Priya covers design on our side, so they may not need one.) Tj T*
+() Tj T*
+(Priya: I can do the design system and key screens, but I'm 50 percent on another project. So someone) Tj T*
+(    from the agency for implementation details would help.) Tj T*
+() Tj T*
+(Marta: OK, say a team of four plus part-time QA and project management.) Tj T*
+() Tj T*
+(Andres: Wait, do we need a project manager from the agency? Marta, you are doing that.) Tj T*
+() Tj T*
+(Marta: I'm product. I'll be the owner. But somebody has to run the sprints. Let the agency propose.) Tj T*
+() Tj T*
+(Javier: One more risk: testing in real conditions. We need two or three drivers in a pilot, with) Tj T*
+(    real routes, before the full rollout. That's the part that always slips.) Tj T*
+() Tj T*
+(Lucia: I can get you five drivers. Gonzalo's team, they're keen. A pilot in July.) Tj T*
+() Tj T*
+(Marta: So the pilot is July, the full rollout mid August. Add that to the timeline.) Tj T*
+() Tj T*
+(Dmitri: I need to leave in five minutes. Any chance I can get a ballpark by Friday?) Tj T*
+() Tj T*
+(Marta: The estimate will come from the agency. Let's give them this transcript and the summary and) Tj T*
+(    see what they say.) Tj T*
+() Tj T*
+(Javier: Just to be clear for the record: I think this is too much for 90k and five months. I'd cut) Tj T*
+(    the tracking link from v1 if budget is tight.) Tj T*
+() Tj T*
+(Andres: No. If you cut the tracking link I don't have a product to sell. Cut the dispatcher drag and) Tj T*
+(    drop, already done, cut SMS, already done.) Tj T*
+ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 17 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+17 0 obj
+<< /Length 614 >>
+stream
+BT /F1 10 Tf 50 750 Td 15 TL
+() Tj T*
+(Marta: Let's not decide the cuts now. The estimate will tell us how far off we are, then we) Tj T*
+(    prioritise.) Tj T*
+() Tj T*
+(Lucia: Agreed. Thanks, everyone. This was the most useful meeting we've had on this.) Tj T*
+() Tj T*
+(Priya: I'll send the first wireframes for the driver app next Tuesday.) Tj T*
+() Tj T*
+(Marta: And I'll send the summary and this transcript to the agency today. Thanks all.) Tj T*
+() Tj T*
+(Dmitri: Thanks. Please keep me posted on the ERP licence thing.) Tj T*
+() Tj T*
+(Javier: Will do. I'll ping the reseller tomorrow.) Tj T*
+() Tj T*
+ET
+endstream
+endobj
+xref
+0 18
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000155 00000 n 
+0000000225 00000 n 
+0000000351 00000 n 
+0000003131 00000 n 
+0000003257 00000 n 
+0000005831 00000 n 
+0000005957 00000 n 
+0000008361 00000 n 
+0000008489 00000 n 
+0000010844 00000 n 
+0000010972 00000 n 
+0000013401 00000 n 
+0000013529 00000 n 
+0000016114 00000 n 
+0000016242 00000 n 
+trailer
+<< /Size 18 /Root 1 0 R >>
+startxref
+16908
+%%EOF
