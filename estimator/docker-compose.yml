@@ -4,7 +4,7 @@
 services:
   estimator:
     build: .
-    container_name: estimator
+    container_name: estimator-lidr
     ports:
       - "8000:8000"
 
@@ -56,7 +56,7 @@ services:
     # to do vector similarity queries for the semantic cache. The vanilla
     # ``redis:7-alpine`` image does NOT ship these modules.
     image: redis/redis-stack:7.4.0-v0
-    container_name: estimator-redis
+    container_name: estimator-redis-lidr
     ports:
       - "6379:6379"
       - "8001:8001"  # RedisInsight UI (handy during the live demo)

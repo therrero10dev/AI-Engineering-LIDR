@@ -5,7 +5,7 @@
 services:
   estimator-web:
     build: .
-    container_name: estimator-web
+    container_name: estimator-web-lidr
     ports:
       - "3000:3000"
 
@@ -57,7 +57,7 @@ services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: estimator-web-postgres
+    container_name: estimator-web-postgres-lidr
     ports:
       - "5432:5432"
     environment:
