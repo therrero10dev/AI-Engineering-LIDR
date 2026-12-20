@@ -63,6 +63,26 @@ uv run streamlit run streamlit_app.py
 
 La URL del servicio se lee de `ESTIMATOR_API_BASE_URL` (default `http://localhost:8000`).
 
+## Comparar similitud entre dos textos
+
+`scripts/compare.py` embebe dos textos con `OpenAIEmbedder` (`text-embedding-3-small`) e imprime su similitud coseno (de -1 a 1, 4 decimales). Requiere `OPENAI_API_KEY` en el entorno o en `estimator/.env`.
+
+**Fuera del contenedor** (con uv, desde `estimator/`):
+
+```bash
+cd estimator
+uv run python scripts/compare.py "web app para una tienda" "sitio web de comercio online"
+# o directamente (el shebang usa uv): ./scripts/compare.py "texto A" "texto B"
+```
+
+**Dentro del contenedor** (con el servicio levantado):
+
+```bash
+docker compose exec estimator python scripts/compare.py "web app para una tienda" "sitio web de comercio online"
+```
+
+`docker-compose.yml` monta `./scripts` en `/app/scripts`, así que el script está disponible sin reconstruir la imagen (si el contenedor ya estaba arrancado, recréalo con `docker compose up -d --force-recreate`). Dentro del contenedor se usa `python` a secas: el venv ya está en el `PATH` y la imagen de runtime no incluye `uv`.
+
 ## Cómo testar
 
 ```bash
