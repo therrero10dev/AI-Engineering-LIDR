@@ -27,6 +27,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import get_settings
+from app.persistence.database import to_async_url
 from app.persistence.models import Base  # noqa: F401 — ensure models are imported
 
 config = context.config
@@ -35,15 +36,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 
-def _async_url(url: str) -> str:
-    """Swap the sync driver for asyncpg: the app keeps a sync ``DATABASE_URL``."""
-    for sync_driver in ("postgresql+psycopg://", "postgresql://"):
-        if url.startswith(sync_driver):
-            return url.replace(sync_driver, "postgresql+asyncpg://", 1)
-    return url
-
-
-database_url = _async_url(os.environ.get("DATABASE_URL") or get_settings().DATABASE_URL)
+database_url = to_async_url(os.environ.get("DATABASE_URL") or get_settings().DATABASE_URL)
 # "%" must be doubled because the config parser treats it as interpolation.
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 

@@ -7,7 +7,7 @@ import time
 import structlog
 from openai import OpenAI, RateLimitError
 
-from app.embedding_pipeline.schemas import Chunk, EmbeddedChunk, IngestStats
+from app.embedding_pipeline.schemas import Chunk, EmbeddedChunk
 
 log = structlog.get_logger()
 
@@ -17,7 +17,8 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 # PRICE, CHANGES OVER TIME: USD per 1M input tokens of text-embedding-3-small.
 EMBEDDING_PRICE_USD_PER_MILLION_TOKENS = 0.02
 
-BATCH_SIZE = 100
+# Maximum number of inputs the API accepts in one ``embeddings.create`` call.
+BATCH_SIZE = 2048
 
 # Waits before each retry after a RateLimitError.
 RETRY_DELAYS_SECONDS = (1, 2, 4)
@@ -25,17 +26,6 @@ RETRY_DELAYS_SECONDS = (1, 2, 4)
 
 def estimate_cost_usd(total_tokens: int) -> float:
     return round(total_tokens * EMBEDDING_PRICE_USD_PER_MILLION_TOKENS / 1_000_000, 8)
-
-
-def build_stats(total_budgets: int, chunks: list[EmbeddedChunk]) -> IngestStats:
-    """Build the ``stats`` block of ``IngestResponse``."""
-    total_tokens = sum(chunk.token_count for chunk in chunks)
-    return IngestStats(
-        total_budgets=total_budgets,
-        total_chunks=len(chunks),
-        total_tokens=total_tokens,
-        estimated_cost_usd=estimate_cost_usd(total_tokens),
-    )
 
 
 class OpenAIEmbedder:

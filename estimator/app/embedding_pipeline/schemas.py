@@ -1,7 +1,8 @@
 """Data contracts for the embedding pipeline.
 
 Input side:  IngestRequest -> Budget -> BudgetComponent
-Output side: IngestResponse -> EmbeddedChunk (extends Chunk) + IngestStats
+Pipeline:    Chunk -> EmbeddedChunk
+Output side: IngestResponse (or DuplicateDocumentResponse on 409)
 """
 
 from __future__ import annotations
@@ -9,8 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from typing_extensions import TypedDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Sector = Literal["ecommerce", "finance", "healthcare", "industrial"]
 Complexity = Literal["low", "medium", "high"]
@@ -106,35 +106,22 @@ class EmbeddedChunk(Chunk):
 class IngestRequest(_InputModel):
     """Input payload of the ingest endpoint."""
 
-    budgets: list[Budget] = Field(min_length=1)
-
-    @field_validator("budgets")
-    @classmethod
-    def budget_ids_are_unique(cls, budgets: list[Budget]) -> list[Budget]:
-        if duplicated := _duplicates([budget.budget_id for budget in budgets]):
-            raise ValueError(f"duplicated budget_id: {duplicated}")
-        return budgets
-
-
-class IngestStats(TypedDict):
-    """Summary of an ingest run. A plain dict at runtime, validated by Pydantic."""
-
-    total_budgets: Annotated[int, Field(ge=0)]
-    total_chunks: Annotated[int, Field(ge=0)]
-    total_tokens: Annotated[int, Field(ge=0)]
-    estimated_cost_usd: Annotated[float, Field(ge=0)]
+    source_path: NonEmptyStr
+    document_type: NonEmptyStr = Field(max_length=50)  # documents.document_type is VARCHAR(50)
+    content: Budget
 
 
 class IngestResponse(BaseModel):
     """Output payload of the ingest endpoint."""
 
-    chunks: list[EmbeddedChunk]
-    stats: IngestStats
+    document_id: int
+    chunks_created: int = Field(ge=1)
+    embedding_dimension: int = Field(ge=1)
+    ingestion_time_ms: int = Field(ge=0)
 
-    @model_validator(mode="after")
-    def stats_match_chunks(self) -> IngestResponse:
-        if self.stats["total_chunks"] != len(self.chunks):
-            raise ValueError("stats.total_chunks does not match the number of chunks")
-        if self.stats["total_tokens"] != sum(chunk.token_count for chunk in self.chunks):
-            raise ValueError("stats.total_tokens does not match the sum of chunk token counts")
-        return self
+
+class DuplicateDocumentResponse(BaseModel):
+    """409 body: the ``source_path`` is already ingested."""
+
+    detail: str = "Document already ingested"
+    document_id: int
