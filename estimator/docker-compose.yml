@@ -76,9 +76,7 @@ services:
   # duplicate resource names across included files).
   estimator-postgres:
     # pgvector/pgvector:pg16 ships the pgvector extension already compiled.
-    # In Session 6 we do NOT activate it (no ``CREATE EXTENSION vector``);
-    # Session 7 will run a follow-up migration that turns it on. Using this
-    # image now avoids recreating the container later.
+    # The extension is enabled by alembic migration 0002_enable_pgvector.
     image: pgvector/pgvector:pg16
     container_name: estimator-postgres
     environment:
