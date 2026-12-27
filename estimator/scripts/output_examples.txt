@@ -1,0 +1,69 @@
+Query 1 - Close match
+"REST API development with JWT authentication for financial sector"
+5 result(s) in 203 ms
+  1. chunk_id=1 distance=0.4247 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  2. chunk_id=2 distance=0.4954 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  3. chunk_id=3 distance=0.5281 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  4. chunk_id=9 distance=0.5361 chunk_type=budget_component
+     [Project: Real-time payments gateway with fraud detection and reconciliation] [Client sector: finance | Year: 2023 | Mai
+  5. chunk_id=4 distance=0.5451 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+
+Query 2 - Same idea, different wording
+"secure backend service with token-based access control for banking application"
+5 result(s) in 171 ms
+  1. chunk_id=1 distance=0.4296 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  2. chunk_id=2 distance=0.4752 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  3. chunk_id=3 distance=0.5090 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+  4. chunk_id=9 distance=0.5556 chunk_type=budget_component
+     [Project: Real-time payments gateway with fraud detection and reconciliation] [Client sector: finance | Year: 2023 | Mai
+  5. chunk_id=4 distance=0.5707 chunk_type=budget_component
+     [Project: Mobile banking API with OAuth 2.0 authentication and PSD2 compliance] [Client sector: finance | Year: 2024 | M
+
+Query 3 - Unrelated topic (expect high distances)
+"mobile application for restaurant reservations"
+5 result(s) in 170 ms
+  1. chunk_id=31 distance=0.5912 chunk_type=budget_component
+     [Project: Patient appointment and telemedicine platform with HL7/FHIR integration] [Client sector: healthcare | Year: 20
+  2. chunk_id=24 distance=0.5985 chunk_type=budget_component
+     [Project: Grocery delivery app with slot booking and route optimization] [Client sector: ecommerce | Year: 2024 | Main t
+  3. chunk_id=26 distance=0.6181 chunk_type=budget_component
+     [Project: Grocery delivery app with slot booking and route optimization] [Client sector: ecommerce | Year: 2024 | Main t
+  4. chunk_id=25 distance=0.6412 chunk_type=budget_component
+     [Project: Grocery delivery app with slot booking and route optimization] [Client sector: ecommerce | Year: 2024 | Main t
+  5. chunk_id=12 distance=0.6628 chunk_type=budget_component
+     [Project: Real-time payments gateway with fraud detection and reconciliation] [Client sector: finance | Year: 2023 | Mai
+
+Query 4 - Short and generic
+"integration with external system"
+5 result(s) in 194 ms
+  1. chunk_id=37 distance=0.6213 chunk_type=budget_component
+     [Project: Pharmacy inventory and prescription fulfillment system] [Client sector: healthcare | Year: 2023 | Main tech: j
+  2. chunk_id=11 distance=0.6235 chunk_type=budget_component
+     [Project: Real-time payments gateway with fraud detection and reconciliation] [Client sector: finance | Year: 2023 | Mai
+  3. chunk_id=45 distance=0.6244 chunk_type=budget_component
+     [Project: Factory IoT telemetry and predictive maintenance system] [Client sector: industrial | Year: 2024 | Main tech: 
+  4. chunk_id=9 distance=0.6348 chunk_type=budget_component
+     [Project: Real-time payments gateway with fraud detection and reconciliation] [Client sector: finance | Year: 2023 | Mai
+  5. chunk_id=50 distance=0.6436 chunk_type=budget_component
+     [Project: Energy grid monitoring and demand-response platform] [Client sector: industrial | Year: 2024 | Main tech: java
+
+Query 5 - Specific technical vocabulary
+"migration from monilith to microservices architecture using Kubernetes"
+5 result(s) in 194 ms
+  1. chunk_id=50 distance=0.6640 chunk_type=budget_component
+     [Project: Energy grid monitoring and demand-response platform] [Client sector: industrial | Year: 2024 | Main tech: java
+  2. chunk_id=34 distance=0.6851 chunk_type=budget_component
+     [Project: Remote patient monitoring with wearable data ingestion and alerts] [Client sector: healthcare | Year: 2024 | M
+  3. chunk_id=48 distance=0.6975 chunk_type=budget_component
+     [Project: Warehouse management system with automated guided vehicle coordination] [Client sector: industrial | Year: 202
+  4. chunk_id=49 distance=0.7051 chunk_type=budget_component
+     [Project: Warehouse management system with automated guided vehicle coordination] [Client sector: industrial | Year: 202
+  5. chunk_id=51 distance=0.7123 chunk_type=budget_component
+     [Project: Energy grid monitoring and demand-response platform] [Client sector: industrial | Year: 2024 | Main tech: java

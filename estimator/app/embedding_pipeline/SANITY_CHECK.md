@@ -1,3 +1,5 @@
+> Registro histórico: `scripts/compare.py` se sustituyó por `scripts/query_examples.py`; los comandos de abajo ya no se pueden ejecutar tal cual.
+
 # Pareja A - Textos semánticamente cercanos
 
 uv run python scripts/compare.py "OAuth 2.0 authentication backend with JWT tokens for fintech mobile app" "Authorization service using JSON Web Tokens for a banking application"

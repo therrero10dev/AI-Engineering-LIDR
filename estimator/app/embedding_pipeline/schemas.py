@@ -3,6 +3,7 @@
 Input side:  IngestRequest -> Budget -> BudgetComponent
 Pipeline:    Chunk -> EmbeddedChunk
 Output side: IngestResponse (or DuplicateDocumentResponse on 409)
+Search:      SearchRequest -> SearchResponse -> SearchResult
 """
 
 from __future__ import annotations
@@ -125,3 +126,31 @@ class DuplicateDocumentResponse(BaseModel):
 
     detail: str = "Document already ingested"
     document_id: int
+
+
+class SearchRequest(_InputModel):
+    """Input payload of the search endpoint."""
+
+    # The length cap keeps the query within the embedding model's input limit.
+    query: NonEmptyStr = Field(max_length=8000)
+    k: int = Field(ge=1, le=100)
+
+
+class SearchResult(BaseModel):
+    """One stored chunk and its cosine distance to the query (0 = same direction)."""
+
+    chunk_id: int
+    document_id: int
+    chunk_type: str
+    content: str
+    distance: float
+    metadata: dict[str, MetadataValue]
+
+
+class SearchResponse(BaseModel):
+    """Output payload of the search endpoint, nearest result first."""
+
+    query: str
+    k: int
+    search_time_ms: int = Field(ge=0)
+    results: list[SearchResult]

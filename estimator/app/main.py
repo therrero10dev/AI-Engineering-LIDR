@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.embedding_pipeline.router import router as embeddings_router
+from app.embedding_pipeline.search_router import router as search_router
 from app.routers import estimations, ingestion, sessions
 
 
@@ -80,6 +81,7 @@ app.include_router(estimations.router)
 app.include_router(sessions.router)
 app.include_router(ingestion.router)
 app.include_router(embeddings_router, prefix="/embeddings")
+app.include_router(search_router)
 
 
 @app.get("/health")

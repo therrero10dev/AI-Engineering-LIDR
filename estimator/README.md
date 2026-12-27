@@ -63,25 +63,19 @@ uv run streamlit run streamlit_app.py
 
 La URL del servicio se lee de `ESTIMATOR_API_BASE_URL` (default `http://localhost:8000`).
 
-## Comparar similitud entre dos textos
+## Consultas de ejemplo sobre `/search`
 
-`scripts/compare.py` embebe dos textos con `OpenAIEmbedder` (`text-embedding-3-small`) e imprime su similitud coseno (de -1 a 1, 4 decimales). Requiere `OPENAI_API_KEY` en el entorno o en `estimator/.env`.
-
-**Fuera del contenedor** (con uv, desde `estimator/`):
+`scripts/query_examples.py` lanza cinco consultas contra `POST /search` (top-5), imprime `chunk_id`, distancia coseno, `chunk_type` y los primeros 120 caracteres de cada resultado, y lo guarda en `scripts/output_examples.txt`. Necesita el servicio levantado y documentos ya ingestados.
 
 ```bash
 cd estimator
-uv run python scripts/compare.py "web app para una tienda" "sitio web de comercio online"
-# o directamente (el shebang usa uv): ./scripts/compare.py "texto A" "texto B"
+docker compose up -d
+docker compose run --rm estimator python scripts/query_examples.py
 ```
 
-**Dentro del contenedor** (con el servicio levantado):
+Si levantaste el stack desde la raíz del repo, ejecuta esos mismos comandos desde la raíz: desde `estimator/` Compose crea otro proyecto y falla por conflicto de nombres de contenedor.
 
-```bash
-docker compose exec estimator python scripts/compare.py "web app para una tienda" "sitio web de comercio online"
-```
-
-`docker-compose.yml` monta `./scripts` en `/app/scripts`, así que el script está disponible sin reconstruir la imagen (si el contenedor ya estaba arrancado, recréalo con `docker compose up -d --force-recreate`). Dentro del contenedor se usa `python` a secas: el venv ya está en el `PATH` y la imagen de runtime no incluye `uv`.
+Fuera de Docker: `uv run python scripts/query_examples.py`.
 
 ## Cómo testar
 
